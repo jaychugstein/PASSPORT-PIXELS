@@ -6,7 +6,7 @@
 
 **A novelty app for the [POOM](https://github.com/The-POOM/the_poom).** Hold your own passport, type the details from its photo page, lay the POOM on it, and the POOM shows the photo stored on the passport's chip as a pixel portrait, with the name and details next to it.
 
-It only shows what's already printed in the passport you're holding. Nothing is saved, nothing is sent anywhere, no Wi-Fi is used, and nothing on the passport is changed.
+It only shows what's already printed in the passport you're holding literally in your hand. Nothing is saved, nothing is sent anywhere, no Wi-Fi is used, and nothing on the passport is changed.
 
 <p align="center">
   <a href="https://jaychugstein.github.io/POOM-Apps/#PassportPixels"><img src="https://raw.githubusercontent.com/jaychugstein/POOM-Apps/main/images/install.png" alt="Install on your POOM" width="200"></a>
