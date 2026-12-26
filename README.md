@@ -1,7 +1,7 @@
 # PASSPORT PIXELS
 
 <p align="center">
-  <img src="pictures/title.gif" alt="PASSPORT PIXELS title screen" width="512">
+  <img src="pictures/title.gif" alt="PASSPORT PIXELS title screen on a real POOM, with its lights glowing blue">
 </p>
 
 **A novelty app for the [POOM](https://github.com/The-POOM/the_poom).** Hold your own passport, type the details from its photo page, lay the POOM on it, and the POOM shows the photo stored on the passport's chip as a pixel portrait, with the name and details next to it.
