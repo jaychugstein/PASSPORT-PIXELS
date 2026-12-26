@@ -45,12 +45,29 @@ The pages after the photo (details crossed out):
 
 ## How to use it
 
-1. Install it from **[the install page](https://jaychugstein.github.io/POOM-Apps/#PassportPixels)**: plug in your POOM, click **Install**.
+1. Install it. [Here's how](#put-it-on-your-poom).
 2. Press **A** on the title, then read the two screens about what the app is and your privacy.
 3. Type the **passport number** with the arrows and **A**, then the **birth date** and **expiry date** (up and down change a number, left and right move between day, month and year).
 4. Lay the POOM flat on the passport and slide it slowly over the covers until it finds the chip. Hold still while it reads.
 5. The photo develops, then shows with the name. Press **right** (or **A**) for the other pages. Turn the POOM on its side for the full-screen photo.
 6. Press **B** when you're done, then **A** to wipe everything.
+
+## Put it on your POOM
+
+<p align="center">
+  <a href="https://jaychugstein.github.io/POOM-Apps/#PassportPixels"><img src="https://jaychugstein.github.io/POOM-Apps/images/install.png" alt="Install on your POOM" width="200"></a>
+</p>
+
+1. Open **[the install page](https://jaychugstein.github.io/POOM-Apps/#PassportPixels)** in **Chrome or Edge** on a computer.
+2. Switch your POOM off and plug it in, using its right-side port. Hold **A** while you switch it on.
+3. Click **Install** under PASSPORT PIXELS, and pick **USB JTAG/serial debug unit**.
+4. Switch the POOM off and on. PASSPORT PIXELS starts.
+
+To open it again later: **THE GAMER**, then **GAME SLOT**, then **PLAY CURRENT GAME**. Your POOM needs firmware 1.0.19 or newer.
+
+**To keep it on your SD card**, click **Put it on my SD card** on the install page instead. It goes in the **JC Collection** folder. Then open **THE GAMER**, **GAME SLOT**, **LOAD NEW BIN**, then **JC Collection**, and pick it.
+
+**Got an SD card reader?** [Download PassportPixels.bin](https://github.com/jaychugstein/POOM-Apps/raw/main/apps/PassportPixels.bin) and copy it into the card's `apps` folder, then open **THE GAMER**, **GAME SLOT**, **LOAD NEW BIN** and pick it.
 
 ## Is this safe?
 
