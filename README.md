@@ -18,7 +18,7 @@ It only shows what's already printed in the passport you're holding literally in
 
 ## What it does
 
-- **The photo:** reads the face photo from the passport's chip (JPEG or JPEG 2000) and turns it into a 1-bit pixel portrait.
+- **The photo:** reads the face photo from the passport's chip (JPEG or JPEG 2000) and turns it into a pixel portrait.
 - **Turn it on its side:** hold the POOM like a phone and the photo fills the whole screen.
 - **The details:** press right to go through the pages: Passport, You, Issued, the Signature (if the chip has one) and Chip check, then back to the photo.
 - **Chip check:** checks the files against the government's digital signature in the chip, so you can see they haven't been changed.
