@@ -121,9 +121,9 @@ static void flag_lights(float k){   // the issuing country's colours: in bands u
     const flag_t *f=flag_of(P.d.issuer);if(!f||!f->n)return;
     for(int i=0;i<6;i++){uint32_t c=f->c[i*f->n/6];float w=(c==0xFFFFFF||((c>>16)>200&&((c>>8)&255)>200&&(c&255)>200))?0.55f:1.0f;put(LR9[i],c>>16,(c>>8)&255,c&255,k*w);}
     for(int i=0;i<3;i++){uint32_t c=f->c[i%f->n];float w=((c>>16)>200&&((c>>8)&255)>200&&(c&255)>200)?0.55f:1.0f;put(LR9[6+i],c>>16,(c>>8)&255,c&255,k*w);}}
+static void title_lights(int t);   // with the title, below
 static void lights(void){memset(LED,0,sizeof LED);
-    if(scr==S_TITLE){if(tick>=60&&tick<180){int i=(tick-60)*9/120;put(LR9[i<0?0:i>8?8:i],60,220,255,1);}   // the scan line runs across the lights
-        else if(tick>=180){float k=.05f+.12f*(.5f+.5f*sinf(tick*.05f));for(int i=0;i<9;i++)put(i,60,200,255,k);}return;}
+    if(scr==S_TITLE){title_lights(tick);return;}
     if(scr==S_SCAN){
         if(r_phase==R_SEARCH){int p=(tick/6)%12;for(int i=0;i<9;i++){int d=abs(i-(p<9?p:16-p));if(d<2)put(LR9[i],40,110,255,d?0.25f:0.8f);}return;}   // looking: a blue light goes back and forth
         float q=r_total>0?(float)r_done/r_total:0;for(int i=0;i<9;i++){float f=q*9-i;f=f<0?0:f>1?1:f;put(LR9[i],30,255,90,0.08f+0.7f*f);}return;}   // reading: green fills up
@@ -143,19 +143,127 @@ static void settle(const uint8_t *bits,int w,int h,int x0,int y0,float q,int t){
         if(on)dot(x0+x,y0+y,1);}}
 
 // ---------------------------------------------------------------- title
-static void title_screen(int t){
-    card(2,2,124,60,0,1);
-    static const char *W1="PASSPORT",*W2="PIXELS";
-    int x1=(128-Jw(W1,1))/2,x2=(128-Jw(W2,2))/2;
-    // letters drop in one at a time
-    char c[2]={0,0};int x=x1;for(int i=0;W1[i];i++){c[0]=W1[i];int d=t-i*3;if(d>=0){int off=d<10?-(10-d)*(10-d)/10:0;clip_on(0,5,128,14);J(c,x,6+off,1,1);clip_off();}x+=Jw(c,1)+1;}
-    x=x2;for(int i=0;W2[i];i++){c[0]=W2[i];int d=t-30-i*4;if(d>=0){int off=d<12?-(12-d)*(12-d)/8:0;clip_on(0,20,128,23);J(c,x,20+off,1,2);clip_off();}x+=Jw(c,2)+2;}
-    // the scan line: sweeps down over the words and turns them to pixels for a moment
-    if(t>=60&&t<180){int y=4+(t-60)*40/120;for(int yy=6;yy<y&&yy<44;yy++)for(int xx=4;xx<124;xx++){int on=fb[(yy>>3)*128+xx]>>(yy&7)&1;if(on&&((xx+yy+t)&3)==0)dot(xx,yy,0);}
-        box(4,y,120,4,1);for(int xx=4;xx<124;xx++){if(((xx+t)&1)==0&&y-2>=4)dot(xx,y-2,1);if(((xx+t)&3)==0&&y-4>=4)dot(xx,y-4,1);}}   // a thick band with a fading trail
-    if(t>=186){if(((t-186)/30)%2==0)Sm("PRESS A TO START",48,1);}
+// A passport slides in and swings open, PASSPORT and PIXELS drop in with a bold shadow, a scan line runs down and the
+// photo comes out of the noise, then a camera flash and the photo is done. After that the photo blinks and a shine
+// runs over PIXELS now and then.
+#define T_END 186                  // the intro is over here (a key press jumps to it)
+static const char *FACE[32]={      // the photo: 28 x 32, '#' dark, '.' lit (a light background, like a real passport photo)
+"............................",
+"............................",
+"..........########..........",
+"........############........",
+".......##############.......",
+"......################......",
+"......######....######......",
+".....####..........####.....",
+".....###............###.....",
+".....##..............##.....",
+".....##..####..####..##.....",
+".....#................#.....",
+".....#...##......##...#.....",
+"....##...##......##...##....",
+"....#.#..............#.#....",
+"....#.#......#.......#.#....",
+".....##......##......##.....",
+"......#..............#......",
+"......#....######....#......",
+".......#............#.......",
+"........#..........#........",
+".........##......##.........",
+"..........##....##..........",
+"...........######...........",
+"..........#......#..........",
+".......###........###.......",
+".....####..........####.....",
+"...######....##....######...",
+"..#######....##....#######..",
+".########....##....########.",
+"#########....##....#########",
+"#########....##....#########"};
+#define FX 7
+#define FY 8
+static int face_on(int x,int y,int blink){char c=FACE[y][x];
+    if(blink&&(y==12||y==13)&&c=='#'&&(x<14?x>=9:x<=19)){return y==13?0:1;}   // eyes shut: a line, not a dot
+    if(blink&&y==12&&c=='.'&&((x>=9&&x<=10)||(x>=18&&x<=19)))return 1;
+    return c=='.';}
+static int ease_back(int d,int n){float q=d>=n?1:(float)d/n;q-=1;return (int)(1000*(1+q*q*(2.6f*q+1.6f)));}   // 0..1000, a little past and back
+static int lit_at(int x,int y){return fb[(y>>3)*128+x]>>(y&7)&1;}
+// bold letters: a solid shadow down and right, a dark ring round the letters, then the letters
+static void bold_text(const char *s,int x,int y,int k,int dx,int dy){
+    static uint8_t m[1024];memcpy(m,fb,1024);cls();J(s,x,y,1,k);uint8_t g[1024];memcpy(g,fb,1024);memcpy(fb,m,1024);
+    #define G(a,b) ((a)>=0&&(a)<128&&(b)>=0&&(b)<64&&(g[((b)>>3)*128+(a)]>>((b)&7)&1))
+    int x0=x-2,x1=x+Jw(s,k)+dx+3,y0=y-2,y1=y+12*k+dy+3;if(x0<0)x0=0;if(y0<0)y0=0;if(x1>128)x1=128;if(y1>64)y1=64;   // only round the letters: quick enough for every frame
+    for(int yy=y0;yy<y1;yy++)for(int xx=x0;xx<x1;xx++)if(G(xx-dx,yy-dy)||G(xx-dx+(dx>0),yy-dy+(dy>0)))dot(xx,yy,1);
+    for(int yy=y0;yy<y1;yy++)for(int xx=x0;xx<x1;xx++){int n=G(xx,yy)||G(xx-1,yy)||G(xx+1,yy)||G(xx,yy-1)||G(xx,yy+1);if(n)dot(xx,yy,0);}
+    for(int yy=y0;yy<y1;yy++)for(int xx=x0;xx<x1;xx++)if(G(xx,yy))dot(xx,yy,1);
+    #undef G
 }
-static int title_sound(int t){if(t<24&&t%3==0)return 1200+(t/3)*60;if(t>=30&&t<54&&(t-30)%4==0)return 520+((t-30)/4)*45;if(t>=60&&t<180)return 300+(t-60)*5;if(t>=186&&t<192)return 1568;if(t>=194&&t<200)return 1046;return 0;}
+static void passport_cover(int x,int y,int w,int h){   // a closed passport: a lit cover with a dark globe and the chip sign
+    if(w<3){box(x,y+2,1,h-4,1);return;}
+    card(x,y,w,h,1,1);int cx=x+w/2,cy=y+20,r=w*8/34;
+    for(int a=0;a<64;a++){float t=a*6.2832f/64;dot(cx+(int)lroundf(r*cosf(t)),cy+(int)lroundf(r*sinf(t)),0);}
+    if(r>2){box(cx-r+1,cy,2*r-1,1,0);box(cx,cy-r+1,1,2*r-1,0);for(int a=0;a<32;a++){float t=a*6.2832f/32;dot(cx+(int)lroundf(r*0.45f*cosf(t)),cy+(int)lroundf(r*sinf(t)),0);}}
+    if(w>20){box(x+w/2-9,y+6,18,2,0);                                        // the word on the cover, as a band
+        int px=x+w/2-5,py=y+h-13;box(px,py,11,1,0);box(px,py+6,11,1,0);box(px,py,1,7,0);box(px+10,py,1,7,0);   // the chip sign: a box with a ring in it
+        box(px+4,py+2,3,1,0);box(px+4,py+4,3,1,0);dot(px+3,py+3,0);dot(px+7,py+3,0);}
+}
+static void title_screen(int t){
+    int T=t<T_END?t:T_END;
+    card(2,2,124,60,0,1);
+    clip_on(4,4,120,56);
+    // the passport slides up, then its cover swings open to the left
+    int py=5;if(T<22)py=5+(1000-ease_back(T,22))*56/1000;
+    int pw=34;if(T>=24&&T<40)pw=34-(T-24)*34/16;if(T>=40)pw=0;
+    if(T>=24){   // the page under the cover
+        card(4,py,34,54,0,1);
+        int q=T<90?0:T>=150?1000:(T-90)*1000/60;int sy=FY+q*32/1000;   // the scan line's row in the photo
+        int blink=t>=T_END&&((t-T_END)%220)<8;
+        int flash=T>=150&&T<156;
+        for(int y=0;y<32;y++)for(int x=0;x<28;x++){int on;
+            if(T>=150||FY+y<sy)on=face_on(x,y,blink);                              // scanned: the photo
+            else{uint32_t r=hsh(x*131+y*7919+(t/3)*977);on=(r&3)==0;}               // not yet: noise
+            if(on)dot(FX+x,py-5+FY+y,1);}
+        if(T>=90&&T<150)box(FX-1,py-5+sy,30,2,1);                                  // the scan line
+        if(T>=56){const char *a="P<POOM",*b="<<<<<<";S(a,7,py+38,1);S(b,7,py+45,1);}
+        (void)flash;
+    }
+    if(T<40)passport_cover(4,py,pw,54);
+    // PASSPORT: letters drop in one at a time
+    {int x=48,xs[8];const char *W="PASSPORT";char c[2]={0,0};for(int i=0;i<8;i++){xs[i]=x;c[0]=W[i];x+=Jw(c,1)+2;}
+     for(int i=0;i<8;i++){int d=T-30-i*3;if(d<0)continue;int off=d<10?-(10-d)*(10-d)/8:0;c[0]=W[i];bold_text(c,xs[i],7+off,1,0,0);}}
+    // PIXELS: big letters drop and bounce, with a bold shadow
+    clip_on(4,19,120,41);   // they come out from under PASSPORT
+    {int x=42,xs[6];const char *W="PIXELS";char c[2]={0,0};for(int i=0;i<6;i++){xs[i]=x;c[0]=W[i];x+=Jw(c,2)+2;}
+     for(int i=0;i<6;i++){int d=T-52-i*5;if(d<0)continue;int off=(1000-ease_back(d,16))*-24/1000;c[0]=W[i];bold_text(c,xs[i],21+off,2,1,2);}}
+    clip_on(4,4,120,56);
+    // the scan line also runs over the words and turns them to pixels for a moment
+    if(T>=90&&T<150){int y=4+(T-90)*54/60;for(int yy=4;yy<y&&yy<60;yy++)for(int xx=41;xx<124;xx++)if(lit_at(xx,yy)&&((xx+yy+t)&3)==0&&yy>y-14)dot(xx,yy,0);
+        for(int xx=41;xx<124;xx++){if(((xx+t)&1)==0)dot(xx,y,1);}}
+    // a shine runs over PIXELS: after the flash, then now and then (only inside the letters, so it never touches their edges)
+    {int s=-1;if(T>=156&&T<T_END)s=(T-156)*4;else if(t>=T_END){int k=(t-T_END)%240;if(k<30)s=k*4;}
+     if(s>=0)for(int yy=21;yy<42;yy++)for(int xx=42;xx<122;xx++){int d=xx+(yy-21)/2-(38+s);if(d!=0&&d!=1&&d!=4)continue;
+        int in=1;for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++)if(!lit_at(xx+k,yy+j))in=0;
+        if(in)dot(xx,yy,0);}}
+    if(t>=T_END&&((t-T_END)/30)%2==0)S("PRESS A TO START",49,50,1);
+    clip_off();
+    if(T>=150&&T<155){for(int yy=4;yy<60;yy++)for(int xx=4;xx<124;xx++)dot(xx,yy,!lit_at(xx,yy));}   // the camera flash
+}
+// all original: PASSPORT's letters tick up, PIXELS' letters land with low knocks, the scan hums up, the shutter, then a bright ding-ding
+static int title_sound(int t){
+    if(t>=30&&t<54&&(t-30)%3==0)return 1400+((t-30)/3)*70;
+    for(int i=0;i<6;i++){int d=t-52-i*5-12;if(d>=0&&d<3)return 330+i*40;}
+    if(t>=90&&t<150){if((t-90)%6<3)return 600+(t-90)*8;return 0;}
+    if(t>=150&&t<152)return 2600;
+    if(t>=153&&t<155)return 900;
+    if(t>=160&&t<166)return 1760;
+    if(t>=168&&t<178)return 2349;
+    return 0;}
+static void title_lights(int t){
+    if(t>=90&&t<150){float p=(t-90)*9/60.0f;for(int i=0;i<9;i++){float d=fabsf(p-i);if(d<1.5f)put(LR9[i],40,170,255,1-d/1.5f);}}       // the scan runs across the lights
+    else if(t>=150&&t<164){float k=1-(t-150)/14.0f;for(int i=0;i<9;i++)put(i,255,255,255,k);}                                        // the flash
+    else if(t>=164){float k=.06f+.10f*(.5f+.5f*sinf(t*.05f));for(int i=0;i<9;i++)put(i,60,200,255,k);
+        int s=(t-164)%240;if(s<60){float p=s*11/60.0f-1;for(int i=0;i<9;i++){float d=fabsf(p-i);if(d<1.5f)put(LR9[i],40,170,255,.8f*(1-d/1.5f));}}}   // now and then a blue sweep
+}
 
 // ---------------------------------------------------------------- scanning
 static void draw_scan(void){
@@ -372,8 +480,8 @@ static void draw_priv(void){Jm("Your privacy",2,1,1);Sm("Your passport details a
 static void press(int k){
     redraw=true;idle=0;if(rest){rest=0;oled_contrast(0xFF);return;}   // the first press only wakes a dimmed screen
     switch(scr){
-    case S_TITLE:if(tick<186){tick=186;break;}if(k=='a'){click();go(S_ABOUT);}else if(k=='b'){click();exit_to_poom();}break;
-    case S_ABOUT:if(k=='a'){click();go(S_PRIV);}else if(k=='b'){click();go(S_TITLE);tick=186;}break;
+    case S_TITLE:if(tick<T_END){tick=T_END;break;}if(k=='a'){click();go(S_ABOUT);}else if(k=='b'){click();exit_to_poom();}break;
+    case S_ABOUT:if(k=='a'){click();go(S_PRIV);}else if(k=='b'){click();go(S_TITLE);tick=T_END;}break;
     case S_PRIV:if(k=='a'){click();ki=0;go(S_NUM);}else if(k=='b'){click();go(S_ABOUT);}break;
     case S_NUM:{int n=strlen(KEYS),c=KCOLS;num_msg=0;
         if(k=='a'){char q=KEYS[ki];click();int l=strlen(docno);
@@ -398,7 +506,7 @@ static void press(int k){
         else if(k=='l'){page=(page+npages-1)%npages;scroll=0;click();}
         else if(k=='d'){scroll++;}else if(k=='u'){if(scroll)scroll--;}
         break;
-    case S_LEAVE:if(k=='a'){wipe_all();play(SND_WIPE,5);go(S_TITLE);tick=186;}else if(k=='b'){click();go(S_PHOTO);reveal=REVEAL;tick=999;}break;
+    case S_LEAVE:if(k=='a'){wipe_all();play(SND_WIPE,5);go(S_TITLE);tick=T_END;}else if(k=='b'){click();go(S_PHOTO);reveal=REVEAL;tick=999;}break;
     }
 }
 
@@ -451,7 +559,7 @@ void app_frame(void){
         if(scr==S_NUM&&(tick&15)==0)redraw=true;
         sound_tick();buzzer_tick();
         // privacy: left alone for 5 minutes with passport details on screen, it wipes itself and goes back to the start
-        if(scr!=S_TITLE&&scr!=S_SCAN&&scr!=S_DEV){++idle;if(!rest&&idle>FPS*60){rest=1;oled_contrast(0x01);}if(idle>FPS*300){rest=0;oled_contrast(0xFF);wipe_all();play(SND_WIPE,5);go(S_TITLE);tick=186;idle=0;}}
+        if(scr!=S_TITLE&&scr!=S_SCAN&&scr!=S_DEV){++idle;if(!rest&&idle>FPS*60){rest=1;oled_contrast(0x01);}if(idle>FPS*300){rest=0;oled_contrast(0xFF);wipe_all();play(SND_WIPE,5);go(S_TITLE);tick=T_END;idle=0;}}
         if(tick%2==0){lights();leds_show(LED);}
         if(redraw||tick%4==0){redraw=false;draw();present();}
     }

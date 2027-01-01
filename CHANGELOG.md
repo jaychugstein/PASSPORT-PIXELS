@@ -1,5 +1,14 @@
 # Changes
 
+## 1.0.1 (January 1, 2027)
+
+A new title screen.
+
+- A white passport slides in and swings open, and PASSPORT and PIXELS drop in with a bold shadow.
+- The scan line runs down and the photo comes out of the fuzz, then a camera flash and the lights flash white.
+- While it waits, the face blinks now and then, a shine runs across PIXELS and blue lights sweep across the POOM.
+- New sounds for all of it.
+
 ## 1.0 (December 25, 2026)
 
 The first release.
